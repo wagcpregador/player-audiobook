@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Player Audiobook Pro</title>
+    <style>
+
+/* Imagem no canto esquerdo */
+.player-thumb {
+    height: 100px;
+    width: 100px;
+    object-fit: cover;
+    flex-shrink: 0; /* Impede que a imagem diminua se o player encolher */
+    display: block;
+}
+
+        body { margin: 0; display: flex; align-items: center; justify-content: center; height: 100vh; background-color: #f0f0f0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+.audio-player {
+    width: 100%;
+    height: 100px;
+    background-color: #4E5A62;
+    display: flex; /* Mudamos para linha para acomodar a imagem ao lado */
+    flex-direction: row; 
+    align-items: stretch; /* Garante que os filhos ocupem a altura total */
+    padding: 0; /* Zeramos o padding aqui para a imagem colar */
+    box-sizing: border-box;
+    color: #FFFFFF;
+    overflow: hidden; /* Corta qualquer pixel que tente "fugir" */
+}
+
+.player-content {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex-grow: 1;
+    padding: 8px 20px; /* O padding agora fica aqui dentro */
+}
+
+        .label-top { font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; color: #8C9C7B; }
+
+        .controls-row {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            gap: 15px;
+            height: 50px;
+        }
+
+        /* Volume */
+        .volume-container { display: flex; align-items: center; gap: 5px; }
+        #volumeSlider { width: 60px; accent-color: #8C9C7B; cursor: pointer; }
+
+        /* Botão Play/Pause/Loading */
+        #mainBtn {
+            background-color: #8C9C7B;
+            border: none;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        /* Anel de Espera (Spinner) */
+        .loader {
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top: 3px solid #fff;
+            border-radius: 50%;
+            width: 25px;
+            height: 25px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Ícones */
+        #mainBtn svg { fill: white; width: 20px; height: 20px; }
+
+        /* Contador de Tempo */
+        #currentTime { font-size: 13px; font-family: monospace; min-width: 45px; color: #FFF; }
+
+        /* Barra de Busca */
+        .progress-wrapper { flex-grow: 1; display: flex; align-items: center; }
+        #seekSlider { -webkit-appearance: none; width: 100%; height: 4px; background: #6b7a83; border-radius: 2px; outline: none; }
+        #seekSlider::-webkit-slider-thumb { -webkit-appearance: none; width: 25px; height: 25px; border-radius: 50%; background: #8C9C7B; cursor: pointer; border: 2px solid #fff; }
+
+      /* Animação de Barras (LED) */
+        .visualizer { display: flex; align-items: flex-end; gap: 3px; width: 40px; height: 20px; }
+        .bar { width: 4px; background-color: #8C9C7B; height: 20%; transition: height 0.7s; }
+        .playing .bar { animation: fluctuate 0.3s infinite alternate; }
+        .playing .bar:nth-child(2) { animation-delay: 0.1s; }
+        .playing .bar:nth-child(3) { animation-delay: 0.3s; }
+        .playing .bar:nth-child(4) { animation-delay: 0.4s; }
+        .playing .bar:nth-child(5) { animation-delay: 0.7s; }
+
+        @keyframes fluctuate { 
+            0% { height: 40%; } 
+            100% { height: 100%; } 
+        }
+    </style>
+</head>
+<body>
+
+
+
+
+
+ <div class="audio-player">
+    <img id="source-image-player" src="" alt="Capa">
+
+    <div class="player-content">
+        <div class="label-top">Amostra do Audiobook</div>
+        
+        <div class="controls-row">
+            <div class="volume-container">
+                <span style="font-size:12px">Vol</span>
+                <input type="range" id="volumeSlider" min="0" max="1" step="0.1" value="0.8">
+            </div>
+
+            <button id="mainBtn" onclick="togglePlay()">
+                <div id="loader" class="loader"></div>
+                <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="pauseIcon" viewBox="0 0 24 24" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+
+            <div id="currentTime">00:00</div>
+
+            <div class="progress-wrapper">
+                <input type="range" id="seekSlider" value="0" max="100">
+            </div>
+
+            <div class="visualizer" id="visualizer">
+                <div class="bar"></div>
+                <div class="bar"></div>
+                <div class="bar"></div>
+                <div class="bar"></div>
+                <div class="bar"></div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="myAudio">
+        <source id="source-audio-player" src="" type="audio/mpeg">
+    </audio>
+</div>
+
+    <script>
+        const audio = document.getElementById('myAudio');
+        const audioSource = document.getElementById('source-audio-player');
+        const imageSource = document.getElementById('source-image-player');
+
+        const mainBtn = document.getElementById('mainBtn');
+        const playIcon = document.getElementById('playIcon');
+        const pauseIcon = document.getElementById('pauseIcon');
+        const loader = document.getElementById('loader');
+        const seekSlider = document.getElementById('seekSlider');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const currentTimeDisplay = document.getElementById('currentTime');
+        const visualizer = document.getElementById('visualizer');
+
+window.onload = function() {
+            const params = new URLSearchParams(window.location.search);
+            const audioUrl = params.get('audio');
+            const imageUrl = params.get('capa');
+
+            if (audioUrl) {
+                audioSource.src = audioUrl;
+                audio.load(); // Recarrega o player com o áudio novo
+            }
+            if (imageUrl) {
+                imageSource.src = imageUrl;
+            }
+        };
+
+
+
+        function togglePlay() {
+            if (audio.paused) {
+                // Mostrar loader até começar a tocar de fato
+                playIcon.style.display = "none";
+                loader.style.display = "block";
+                audio.play();
+            } else {
+                audio.pause();
+                updateUI(false);
+            }
+        }
+
+        // Evento disparado quando o áudio realmente começa a sair som
+        audio.onplaying = function() {
+            loader.style.display = "none";
+            pauseIcon.style.display = "block";
+            updateUI(true);
+        };
+
+        function updateUI(isPlaying) {
+            if (isPlaying) {
+                playIcon.style.display = "none";
+                pauseIcon.style.display = "block";
+                visualizer.classList.add('playing');
+            } else {
+                playIcon.style.display = "block";
+                pauseIcon.style.display = "none";
+                visualizer.classList.remove('playing');
+            }
+        }
+
+        // Formatar tempo (segundos para MM:SS)
+        function formatTime(secs) {
+            let min = Math.floor(secs / 60);
+            let sec = Math.floor(secs % 60);
+            return (min < 10 ? "0" + min : min) + ":" + (sec < 10 ? "0" + sec : sec);
+        }
+
+        audio.ontimeupdate = function() {
+            if (audio.duration) {
+                seekSlider.value = (audio.currentTime / audio.duration) * 100;
+                currentTimeDisplay.innerText = formatTime(audio.currentTime);
+            }
+        };
+
+        seekSlider.oninput = function() {
+            audio.currentTime = audio.duration * (seekSlider.value / 100);
+        };
+
+        volumeSlider.oninput = function() {
+            audio.volume = volumeSlider.value;
+        };
+
+        audio.onended = function() {
+            updateUI(false);
+            seekSlider.value = 0;
+            currentTimeDisplay.innerText = "00:00";
+        };
+    </script>
+
+
+</body>
+</html>
